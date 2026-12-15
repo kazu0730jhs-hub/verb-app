@@ -108,22 +108,32 @@
         </div>
 
         <!-- Live Stats Dashboard -->
-        <div class="grid grid-cols-4 gap-2 sm:gap-2.5 text-center">
-          <div class="bg-slate-50 border border-slate-200/80 rounded-xl px-2.5 py-1.5">
-            <div class="text-[10px] sm:text-xs font-medium text-slate-500">総回答数</div>
-            <div id="stat-attempts" class="text-sm sm:text-base font-bold text-slate-800">0</div>
+        <div class="flex flex-col items-stretch md:items-end gap-1.5">
+          <div class="flex items-center justify-between md:justify-end gap-2">
+            <span class="text-[11px] font-bold text-slate-400 md:hidden">学習の記録</span>
+            <button onclick="openResetHistoryModal()" type="button"
+              class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-500 hover:text-rose-600 bg-slate-100 hover:bg-rose-50 border border-slate-200/80 hover:border-rose-200 transition-colors cursor-pointer flex items-center gap-1"
+              title="単語リストは残したまま学習履歴だけを0に戻します">
+              <span>🔄</span><span>履歴リセット</span>
+            </button>
           </div>
-          <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-xl px-2.5 py-1.5">
-            <div class="text-[10px] sm:text-xs font-medium text-emerald-700">正答率</div>
-            <div id="stat-accuracy" class="text-sm sm:text-base font-bold text-emerald-700">0%</div>
-          </div>
-          <div class="bg-orange-50/80 border border-orange-200/80 rounded-xl px-2.5 py-1.5">
-            <div class="text-[10px] sm:text-xs font-medium text-orange-700">苦手単語</div>
-            <div id="stat-weak" class="text-sm sm:text-base font-bold text-orange-600">0</div>
-          </div>
-          <div class="bg-indigo-50/80 border border-indigo-200/80 rounded-xl px-2.5 py-1.5">
-            <div class="text-[10px] sm:text-xs font-medium text-indigo-700">連続正解</div>
-            <div id="stat-streak" class="text-sm sm:text-base font-bold text-indigo-600">0</div>
+          <div class="grid grid-cols-4 gap-2 sm:gap-2.5 text-center">
+            <div class="bg-slate-50 border border-slate-200/80 rounded-xl px-2.5 py-1.5">
+              <div class="text-[10px] sm:text-xs font-medium text-slate-500">総回答数</div>
+              <div id="stat-attempts" class="text-sm sm:text-base font-bold text-slate-800">0</div>
+            </div>
+            <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-xl px-2.5 py-1.5">
+              <div class="text-[10px] sm:text-xs font-medium text-emerald-700">正答率</div>
+              <div id="stat-accuracy" class="text-sm sm:text-base font-bold text-emerald-700">0%</div>
+            </div>
+            <div class="bg-orange-50/80 border border-orange-200/80 rounded-xl px-2.5 py-1.5">
+              <div class="text-[10px] sm:text-xs font-medium text-orange-700">苦手単語</div>
+              <div id="stat-weak" class="text-sm sm:text-base font-bold text-orange-600">0</div>
+            </div>
+            <div class="bg-indigo-50/80 border border-indigo-200/80 rounded-xl px-2.5 py-1.5">
+              <div class="text-[10px] sm:text-xs font-medium text-indigo-700">連続正解</div>
+              <div id="stat-streak" class="text-sm sm:text-base font-bold text-indigo-600">0</div>
+            </div>
           </div>
         </div>
       </div>
@@ -856,6 +866,10 @@
               class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-sm cursor-pointer">
               一括インポート
             </button>
+            <button onclick="openResetHistoryModal()" type="button"
+              class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs sm:text-sm font-bold cursor-pointer">
+              🔄 履歴をリセット
+            </button>
             <button onclick="openResetModal()" type="button"
               class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold cursor-pointer">
               初期リストに戻す
@@ -998,6 +1012,22 @@
       <div class="flex gap-2">
         <button onclick="closeResetModal()" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold cursor-pointer">キャンセル</button>
         <button onclick="confirmResetWords()" type="button" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold cursor-pointer">リセットする</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: RESET HISTORY CONFIRMATION ==================== -->
+  <div id="modal-reset-history" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 animate-fade-in text-center">
+      <div class="text-3xl mb-2">🔄</div>
+      <h3 class="text-base font-bold text-slate-900 mb-1.5">学習の履歴をリセットしますか？</h3>
+      <p class="text-xs text-slate-500 leading-relaxed mb-5">
+        総回答数・正答率・苦手単語・習得済マーク・90秒アタックの自己ベストがすべて初期状態（0）に戻ります。<br />
+        <span class="text-slate-700 font-semibold">※登録・編集した単語リストはそのまま残ります。</span>
+      </p>
+      <div class="flex gap-2">
+        <button onclick="closeResetHistoryModal()" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold cursor-pointer">キャンセル</button>
+        <button onclick="confirmResetHistory()" type="button" class="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold cursor-pointer">履歴をリセット</button>
       </div>
     </div>
   </div>
@@ -3174,10 +3204,40 @@
     function confirmResetWords() {
       words = DEFAULT_VERBS.map(createWordObj);
       stats = { totalAttempts: 0, totalCorrect: 0, currentStreak: 0 };
+      taBest = { choice: { score: 0, combo: 0 }, input: { score: 0, combo: 0 } };
+      try {
+        localStorage.setItem(TA_BEST_KEY, JSON.stringify(taBest));
+      } catch (e) {}
       saveData();
       renderWordTable();
       closeResetModal();
       showToast('初期リスト（47語）にリセットしました');
+    }
+
+    function openResetHistoryModal() { document.getElementById('modal-reset-history').classList.remove('hidden'); }
+    function closeResetHistoryModal() { document.getElementById('modal-reset-history').classList.add('hidden'); }
+    function confirmResetHistory() {
+      stopTimeAttackTimers();
+      stats = { totalAttempts: 0, totalCorrect: 0, currentStreak: 0 };
+      taBest = { choice: { score: 0, combo: 0 }, input: { score: 0, combo: 0 } };
+      words.forEach(w => {
+        w.isWeak = false;
+        w.missCount = 0;
+        w.streak = 0;
+        w.mastered = false;
+      });
+      try {
+        localStorage.setItem(TA_BEST_KEY, JSON.stringify(taBest));
+      } catch (e) {}
+      weakOnly = false;
+      saveData();
+      if (currentTab === 'list') {
+        renderWordTable();
+      } else {
+        restartCurrentStudyMode();
+      }
+      closeResetHistoryModal();
+      showToast('🔄 学習履歴をリセットしました！まっさらな状態からスタートできます', 'emerald');
     }
 
     // ------------------------------------------------------------------
@@ -3199,6 +3259,7 @@
       document.addEventListener('keydown', e => {
         const anyModal = !document.getElementById('modal-bulk').classList.contains('hidden')
           || !document.getElementById('modal-reset').classList.contains('hidden')
+          || !document.getElementById('modal-reset-history').classList.contains('hidden')
           || !document.getElementById('modal-edit').classList.contains('hidden');
         if (anyModal) return;
 
