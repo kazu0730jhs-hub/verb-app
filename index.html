@@ -6,6 +6,8 @@
   <title>動詞活用マスター Pro - 全47語版</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS (XLSX) CDN for Excel Export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <!-- Google Fonts: Inter, JetBrains Mono & Noto Sans JP -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -53,6 +55,23 @@
     .animate-pop { animation: popSuccess 0.3s ease-out; }
     .animate-shake { animation: shakeError 0.32s ease-in-out; }
 
+    @keyframes comboBounce {
+      0% { transform: scale(0.75) translateY(4px); opacity: 0; }
+      60% { transform: scale(1.12) translateY(-2px); opacity: 1; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    @keyframes floatScore {
+      0% { opacity: 1; transform: translateY(0) scale(0.95); }
+      100% { opacity: 0; transform: translateY(-22px) scale(1.08); }
+    }
+    @keyframes urgentPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    .animate-combo { animation: comboBounce 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .animate-float-score { animation: floatScore 0.65s ease-out forwards; }
+    .animate-urgent { animation: urgentPulse 0.6s ease-in-out infinite; }
+
     /* Hide scrollbar for horizontal nav on small screens */
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -77,6 +96,12 @@
                 動詞活用マスター Pro
               </h1>
               <span class="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700 text-[11px] font-extrabold tracking-wider">全47語版</span>
+              <button id="btn-sound-toggle" onclick="toggleSound()" type="button"
+                class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition-all cursor-pointer flex items-center gap-1 bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100"
+                title="効果音のON/OFFを切り替え">
+                <span id="sound-icon">🔊</span>
+                <span id="sound-label">効果音 ON</span>
+              </button>
             </div>
             <p class="text-xs text-slate-500">規則変化・不規則変化（過去形・過去分詞・ing形）全47語</p>
           </div>
@@ -116,6 +141,10 @@
         <button id="tab-example" onclick="switchTab('example')" type="button"
           class="flex-1 min-w-[96px] py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
           <span>📝</span><span>例文穴埋め</span>
+        </button>
+        <button id="tab-timeattack" onclick="switchTab('timeattack')" type="button"
+          class="flex-1 min-w-[108px] py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
+          <span>⏱️</span><span>90秒アタック</span>
         </button>
         <button id="tab-flashcard" onclick="switchTab('flashcard')" type="button"
           class="flex-1 min-w-[96px] py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
@@ -502,6 +531,204 @@
       </div>
     </section>
 
+    <!-- ==================== MODE 3.5: 90-SEC TIME ATTACK ==================== -->
+    <section id="view-timeattack" class="hidden animate-fade-in">
+      <!-- Empty State -->
+      <div id="ta-empty" class="hidden bg-white rounded-2xl border border-slate-200 p-8 sm:p-12 text-center shadow-sm">
+        <div class="text-4xl mb-3">🎉</div>
+        <h2 class="text-lg font-bold text-slate-800 mb-2">対象の例文がありません</h2>
+        <p class="text-sm text-slate-500 mb-6">「苦手単語だけを出題」がONで該当する単語が0語です。</p>
+        <button onclick="setWeakOnly(false)" type="button" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer">
+          すべての単語で挑戦する
+        </button>
+      </div>
+
+      <!-- Lobby / Setup Screen -->
+      <div id="ta-setup" class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 max-w-2xl mx-auto text-center">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold mb-3">
+          <span>⚡</span><span>LIMIT 90 SECONDS</span>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mb-2">
+          90秒 例文タイムアタック
+        </h2>
+        <p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto mb-6">
+          制限時間90秒で例文穴埋めに連続挑戦！連続正解で<strong class="text-indigo-600">コンボ倍率</strong>がアップし、高スコアで<strong class="text-amber-600">Sランク</strong>を目指そう。
+        </p>
+
+        <!-- Sub-mode Selection (4-Choice Speed vs Typing Challenge) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl mx-auto mb-6 text-left">
+          <button id="ta-submode-choice" onclick="selectTaSubMode('choice')" type="button"
+            class="p-4 rounded-2xl border-2 border-indigo-600 bg-indigo-50/60 transition-all cursor-pointer relative">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-sm sm:text-base font-extrabold text-indigo-900">🎯 4択スピード</span>
+              <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-bold">iPadおすすめ</span>
+            </div>
+            <p class="text-xs text-slate-600 mb-2">テンポよくタップして連続コンボ！</p>
+            <div class="text-[11px] font-bold text-indigo-700 bg-white/80 px-2.5 py-1 rounded-lg border border-indigo-100 flex items-center justify-between">
+              <span>基本 100pt × 倍率</span>
+              <span id="ta-best-choice-label">自己ベスト: 0 pt</span>
+            </div>
+          </button>
+
+          <button id="ta-submode-input" onclick="selectTaSubMode('input')" type="button"
+            class="p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-300 transition-all cursor-pointer relative">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-sm sm:text-base font-extrabold text-slate-800">⌨️ タイピング挑戦</span>
+              <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-bold">得点2倍</span>
+            </div>
+            <p class="text-xs text-slate-600 mb-2">スペルを直接打ち込む実力勝負！</p>
+            <div class="text-[11px] font-bold text-slate-600 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200/70 flex items-center justify-between">
+              <span>基本 200pt × 倍率</span>
+              <span id="ta-best-input-label">自己ベスト: 0 pt</span>
+            </div>
+          </button>
+        </div>
+
+        <button onclick="startTimeAttack()" type="button"
+          class="w-full sm:w-auto px-10 py-4 rounded-2xl bg-gradient-to-r from-indigo-600 via-violet-600 to-indigo-600 hover:from-indigo-700 hover:to-violet-700 text-white text-base sm:text-lg font-extrabold shadow-lg shadow-indigo-200 transition-all cursor-pointer active:scale-[0.99]">
+          🚀 90秒スタート！
+        </button>
+        <p class="text-[11px] text-slate-400 mt-3">※スタートすると効果音とともにカウントダウンが始まります</p>
+      </div>
+
+      <!-- Active Gameplay Screen -->
+      <div id="ta-active" class="hidden max-w-2xl mx-auto space-y-4">
+        <!-- Live HUD Bar -->
+        <div class="bg-slate-900 text-white rounded-2xl p-4 shadow-md">
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <!-- Timer -->
+            <div id="ta-timer-box" class="flex items-baseline gap-1.5">
+              <span class="text-xs font-bold text-slate-400">残り</span>
+              <span id="ta-timer-text" class="font-mono text-3xl sm:text-4xl font-extrabold text-emerald-400 tabular-nums">90.0</span>
+              <span class="text-xs font-bold text-slate-400">秒</span>
+            </div>
+
+            <!-- Score & Floating Points -->
+            <div class="text-center relative">
+              <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">SCORE</div>
+              <div id="ta-score-text" class="font-mono text-2xl sm:text-3xl font-extrabold text-white tabular-nums">0</div>
+              <div id="ta-float-pts" class="hidden absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs font-extrabold text-amber-300 pointer-events-none">+100</div>
+            </div>
+
+            <!-- Combo & Quit -->
+            <div class="flex items-center gap-2.5">
+              <div class="text-right">
+                <div id="ta-combo-badge" class="px-2.5 py-1 rounded-xl bg-white/10 text-slate-300 text-xs sm:text-sm font-extrabold">
+                  0 COMBO
+                </div>
+                <div id="ta-mult-text" class="text-[10px] font-bold text-amber-300 mt-0.5">倍率 x1.0</div>
+              </div>
+              <button onclick="abortTimeAttack()" type="button"
+                class="p-2 rounded-xl bg-white/10 hover:bg-rose-500/80 text-slate-300 hover:text-white text-xs font-bold cursor-pointer" title="中断する">
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <!-- Timer Progress Bar -->
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="ta-timer-bar" class="h-full bg-emerald-400 rounded-full transition-all duration-100" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <!-- Question Card -->
+        <div id="ta-question-card" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-7 relative overflow-hidden">
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="ta-q-num" class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">Q1</span>
+              <span id="ta-category-badge" class="text-xs font-bold px-2.5 py-1 rounded-full"></span>
+              <span id="ta-weak-badge" class="hidden text-xs font-bold px-2.5 py-1 rounded-full bg-orange-100 text-orange-700">🔥 苦手</span>
+            </div>
+            <!-- Instant Banner inside card -->
+            <div id="ta-instant-banner" class="hidden text-xs sm:text-sm font-extrabold px-3 py-1 rounded-full"></div>
+          </div>
+
+          <!-- Example Sentence Box (No grammar hints, masked base hint) -->
+          <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 sm:p-5 mb-5">
+            <p id="ta-sentence" class="text-lg sm:text-2xl font-bold text-slate-900 leading-relaxed tracking-tight"></p>
+            <p id="ta-ja" class="text-xs sm:text-sm text-slate-600 mt-2.5 pt-2.5 border-t border-slate-200/70"></p>
+            <div class="mt-2.5 flex items-center gap-2 text-xs text-slate-500">
+              <span>動詞ヒント:</span>
+              <span id="ta-base-hint" class="font-mono font-extrabold text-sm text-slate-800 bg-white px-2.5 py-0.5 rounded-md border border-slate-200 tracking-wider">p _ _ _</span>
+              <span id="ta-meaning-hint" class="text-slate-600 font-medium"></span>
+            </div>
+          </div>
+
+          <!-- 4-Choice Speed Buttons -->
+          <div id="ta-choice-area" class="grid grid-cols-2 gap-2.5 sm:gap-3"></div>
+
+          <!-- Typing Input Area (NO Placeholder) -->
+          <div id="ta-input-area" class="hidden flex flex-col sm:flex-row gap-2.5">
+            <input id="ta-input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
+              class="flex-1 px-4 py-3.5 rounded-xl border-2 border-slate-300 focus:border-indigo-500 focus:outline-none text-lg font-bold text-slate-900" />
+            <button id="btn-ta-submit" onclick="submitTaInput()" type="button"
+              class="px-7 py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold shadow-sm cursor-pointer shrink-0">
+              回答
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Result Screen -->
+      <div id="ta-result" class="hidden bg-white rounded-3xl border border-slate-200 shadow-md p-6 sm:p-8 max-w-2xl mx-auto text-center animate-fade-in">
+        <div id="ta-new-record-badge" class="hidden inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-white text-xs font-extrabold shadow-sm mb-3 animate-combo">
+          <span>👑</span><span>NEW RECORD! 自己ベスト更新！</span>
+        </div>
+        <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">TIME UP! 結果発表</div>
+
+        <!-- Rank Display -->
+        <div class="my-3 flex flex-col items-center">
+          <div id="ta-rank-badge" class="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl flex items-center justify-center text-4xl sm:text-5xl font-black shadow-lg mb-2">
+            S
+          </div>
+          <div id="ta-rank-title" class="text-lg sm:text-xl font-extrabold text-slate-900">神速の活用マスター！</div>
+        </div>
+
+        <!-- Score Summary Grid -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 my-5">
+          <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-3">
+            <div class="text-[11px] font-bold text-indigo-600">最終スコア</div>
+            <div id="ta-res-score" class="font-mono text-xl sm:text-2xl font-extrabold text-indigo-900 mt-0.5">0</div>
+          </div>
+          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
+            <div class="text-[11px] font-bold text-emerald-700">正解数</div>
+            <div id="ta-res-correct" class="font-mono text-xl sm:text-2xl font-extrabold text-emerald-800 mt-0.5">0問</div>
+          </div>
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3">
+            <div class="text-[11px] font-bold text-amber-700">最大コンボ</div>
+            <div id="ta-res-combo" class="font-mono text-xl sm:text-2xl font-extrabold text-amber-800 mt-0.5">0</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3">
+            <div class="text-[11px] font-bold text-slate-500">正答率</div>
+            <div id="ta-res-acc" class="font-mono text-xl sm:text-2xl font-extrabold text-slate-800 mt-0.5">0%</div>
+          </div>
+        </div>
+
+        <!-- Overcome Weaknesses Banner -->
+        <div id="ta-res-overcome-wrap" class="hidden mb-4 p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-left">
+          <div class="text-xs font-extrabold text-emerald-800 mb-1">🎉 このタイムアタックで苦手を克服した単語！</div>
+          <div id="ta-res-overcome-list" class="text-xs sm:text-sm font-bold text-emerald-700"></div>
+        </div>
+
+        <!-- Missed Questions Review -->
+        <div id="ta-res-missed-wrap" class="hidden mb-6 text-left">
+          <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">間違えた問題・見逃した問題（苦手リストに追加済）</h3>
+          <div id="ta-res-missed-list" class="bg-slate-50 rounded-2xl border border-slate-200 divide-y divide-slate-200 max-h-48 overflow-y-auto text-xs sm:text-sm"></div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row justify-center gap-3">
+          <button onclick="startTimeAttack()" type="button"
+            class="px-7 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold shadow-sm cursor-pointer">
+            🔥 もう一度挑戦する
+          </button>
+          <button onclick="initTimeAttackLobby()" type="button"
+            class="px-6 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">
+            モード選択に戻る
+          </button>
+        </div>
+      </div>
+    </section>
+
     <!-- ==================== MODE 4: 3D FLASHCARDS ==================== -->
     <section id="view-flashcard" class="hidden animate-fade-in">
       <div id="fc-progress-wrap" class="mb-4">
@@ -621,6 +848,10 @@
             <p class="text-xs text-slate-500 mt-0.5">検索・カテゴリ絞り込み・編集・削除・一括インポートができます。</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
+            <button onclick="exportToExcel()" type="button"
+              class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm cursor-pointer flex items-center gap-1.5">
+              <span>📥</span><span>Excel出力</span>
+            </button>
             <button onclick="openBulkModal()" type="button"
               class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-sm cursor-pointer">
               一括インポート
@@ -778,6 +1009,8 @@
     // ------------------------------------------------------------------
     const STORAGE_KEY = 'verb_master_complete_47_v3';
     const STATS_KEY = 'verb_master_complete_47_stats_v3';
+    const SOUND_KEY = 'verb_master_sound_enabled_v1';
+    const TA_BEST_KEY = 'verb_master_ta_best_v1';
 
     const DEFAULT_VERBS = [
       // ===== 規則変化 (regular: 16語) =====
@@ -1124,6 +1357,8 @@
     // ------------------------------------------------------------------
     let words = [];
     let stats = { totalAttempts: 0, totalCorrect: 0, currentStreak: 0 };
+    let soundEnabled = true;
+    let taBest = { choice: { score: 0, combo: 0 }, input: { score: 0, combo: 0 } };
 
     let currentTab = 'typing';
     let categoryFilter = 'all'; // 'all' | 'regular' | 'irregular'
@@ -1136,6 +1371,165 @@
     let quizDeck = [], quizIndex = 0, quizChecked = false, quizCorrect = 0;
     let exDeck = [], exIndex = 0, exChecked = false, exCorrect = 0, exAnswerMode = 'input';
     let fcDeck = [], fcIndex = 0, fcFlipped = false;
+
+    // 90-Sec Time Attack States
+    let taSubMode = 'choice'; // 'choice' | 'input'
+    let taRunning = false;
+    let taTimeLeft = 90.0;
+    let taTimerInterval = null;
+    let taNextTimeout = null;
+    let taLastTickSec = 11;
+    let taScore = 0;
+    let taCombo = 0;
+    let taMaxCombo = 0;
+    let taCorrectCount = 0;
+    let taAttemptCount = 0;
+    let taDeck = [];
+    let taDeckPos = 0;
+    let taCurrentItem = null;
+    let taLocked = false;
+    let taMissedList = [];
+    let taOvercameWords = [];
+
+    // ------------------------------------------------------------------
+    // 2.5 Web Audio API Sound Effects Engine (Zero External Dependencies)
+    // ------------------------------------------------------------------
+    let audioCtx = null;
+
+    function getAudioContext() {
+      if (!soundEnabled) return null;
+      try {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function playTone(freq, startTime, duration, type = 'sine', volume = 0.16) {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      try {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, startTime);
+
+        gain.gain.setValueAtTime(0.0001, startTime);
+        gain.gain.exponentialRampToValueAtTime(volume, startTime + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(startTime);
+        osc.stop(startTime + duration + 0.02);
+      } catch (e) {
+        // Ignore audio errors
+      }
+    }
+
+    /**
+     * Pleasant "Pin-Pon!" chime that rises in pitch with combo streak
+     */
+    function playCorrectSound(combo = 1) {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const semitoneBoost = Math.min(Math.max(combo - 1, 0), 12);
+      const ratio = Math.pow(2, semitoneBoost / 12);
+      const baseNote1 = 587.33 * ratio; // D5 ascending
+      const baseNote2 = 783.99 * ratio; // G5 ascending
+      playTone(baseNote1, now, 0.12, 'triangle', 0.18);
+      playTone(baseNote2, now + 0.085, 0.24, 'sine', 0.2);
+    }
+
+    /**
+     * Gentle double-buzz for wrong answer
+     */
+    function playWrongSound() {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      playTone(195, now, 0.13, 'sawtooth', 0.11);
+      playTone(165, now + 0.14, 0.2, 'sawtooth', 0.11);
+    }
+
+    /**
+     * Countdown tick for last 10 seconds
+     */
+    function playTickSound(urgent = false) {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      playTone(urgent ? 987.77 : 783.99, now, 0.06, 'sine', urgent ? 0.15 : 0.09);
+    }
+
+    /**
+     * Start fanfare for 90s Time Attack
+     */
+    function playStartSound() {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      playTone(523.25, now, 0.1, 'triangle', 0.16);        // C5
+      playTone(659.25, now + 0.09, 0.1, 'triangle', 0.16); // E5
+      playTone(783.99, now + 0.18, 0.1, 'triangle', 0.16); // G5
+      playTone(1046.5, now + 0.27, 0.28, 'sine', 0.2);     // C6
+    }
+
+    /**
+     * Finish fanfare for 90s Time Attack
+     */
+    function playFinishSound(isNewRecord = false) {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      if (isNewRecord) {
+        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, idx) => {
+          playTone(f, now + idx * 0.09, idx === 4 ? 0.45 : 0.14, 'triangle', 0.18);
+        });
+      } else {
+        [783.99, 659.25, 523.25, 783.99].forEach((f, idx) => {
+          playTone(f, now + idx * 0.11, idx === 3 ? 0.35 : 0.13, 'triangle', 0.16);
+        });
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      try {
+        localStorage.setItem(SOUND_KEY, soundEnabled ? '1' : '0');
+      } catch (e) {}
+      updateSoundButton();
+      if (soundEnabled) {
+        playCorrectSound(2);
+        showToast('🔊 効果音をONにしました');
+      } else {
+        showToast('🔇 効果音をOFF（消音）にしました');
+      }
+    }
+
+    function updateSoundButton() {
+      const btn = document.getElementById('btn-sound-toggle');
+      const icon = document.getElementById('sound-icon');
+      const label = document.getElementById('sound-label');
+      if (!btn) return;
+      if (soundEnabled) {
+        btn.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition-all cursor-pointer flex items-center gap-1 bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100';
+        icon.textContent = '🔊';
+        label.textContent = '効果音 ON';
+      } else {
+        btn.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition-all cursor-pointer flex items-center gap-1 bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200';
+        icon.textContent = '🔇';
+        label.textContent = '効果音 OFF';
+      }
+    }
 
     // ------------------------------------------------------------------
     // 3. Persistence & Data Helpers
@@ -1173,6 +1567,16 @@
           stats.totalCorrect = Number(s.totalCorrect) || 0;
           stats.currentStreak = Number(s.currentStreak) || 0;
         }
+        const savedSound = localStorage.getItem(SOUND_KEY);
+        if (savedSound !== null) {
+          soundEnabled = savedSound === '1';
+        }
+        const savedTaBest = localStorage.getItem(TA_BEST_KEY);
+        if (savedTaBest) {
+          const b = JSON.parse(savedTaBest);
+          if (b.choice) taBest.choice = { score: Number(b.choice.score) || 0, combo: Number(b.choice.combo) || 0 };
+          if (b.input) taBest.input = { score: Number(b.input.score) || 0, combo: Number(b.input.combo) || 0 };
+        }
       } catch (e) {
         console.error('Load error:', e);
       }
@@ -1180,6 +1584,7 @@
         words = DEFAULT_VERBS.map(createWordObj);
         saveData();
       }
+      updateSoundButton();
     }
 
     function saveData() {
@@ -1216,7 +1621,7 @@
     /**
      * Record attempt & handle 2-streak weakness mastery
      */
-    function recordWordResult(wordId, isCorrect) {
+    function recordWordResult(wordId, isCorrect, silent = false) {
       const target = words.find(w => w.id === wordId);
       let overcameWeakness = false;
 
@@ -1248,7 +1653,7 @@
       }
 
       saveData();
-      if (overcameWeakness && target) {
+      if (!silent && overcameWeakness && target) {
         showToast(`🎉 「${target.base}」の苦手を克服しました！`, 'emerald');
       }
       return overcameWeakness;
@@ -1488,15 +1893,18 @@
     }
 
     function restartCurrentStudyMode() {
+      stopTimeAttackTimers();
       if (currentTab === 'typing') startTypingRound();
       else if (currentTab === 'quiz') startQuizRound();
       else if (currentTab === 'example') startExampleRound();
+      else if (currentTab === 'timeattack') initTimeAttackLobby();
       else if (currentTab === 'flashcard') startFlashcardRound();
     }
 
     function switchTab(tab) {
+      stopTimeAttackTimers();
       currentTab = tab;
-      ['typing', 'quiz', 'example', 'flashcard', 'list'].forEach(t => {
+      ['typing', 'quiz', 'example', 'timeattack', 'flashcard', 'list'].forEach(t => {
         const btn = document.getElementById(`tab-${t}`);
         const view = document.getElementById(`view-${t}`);
         if (t === tab) {
@@ -1609,9 +2017,12 @@
 
       if (allOk) {
         typingCorrect++;
+        playCorrectSound(stats.currentStreak);
+        const comboTag = stats.currentStreak >= 2 ? ` 🔥 ${stats.currentStreak} COMBO!` : '';
         banner.className = 'max-w-3xl mx-auto mt-5 p-4 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-sm animate-pop';
-        text.textContent = `パーフェクト！ ${word.base} - ${word.past} - ${word.pp} - ${word.ing}`;
+        text.textContent = `パーフェクト！${comboTag} ${word.base} - ${word.past} - ${word.pp} - ${word.ing}`;
       } else {
+        playWrongSound();
         typingMissed.push(word);
         banner.className = 'max-w-3xl mx-auto mt-5 p-4 rounded-xl border border-rose-200 bg-rose-50 text-rose-800 text-sm animate-shake';
         text.textContent = `おしい！ 正解は ${word.base} - ${word.past} - ${word.pp} - ${word.ing}（苦手リストに登録）`;
@@ -1757,7 +2168,12 @@
       });
 
       recordWordResult(q.word.id, isCorrect);
-      if (isCorrect) quizCorrect++;
+      if (isCorrect) {
+        quizCorrect++;
+        playCorrectSound(stats.currentStreak);
+      } else {
+        playWrongSound();
+      }
       document.getElementById('quiz-score-text').textContent = `正解: ${quizCorrect}`;
 
       const fb = document.getElementById('quiz-feedback');
@@ -1765,8 +2181,9 @@
       fb.classList.remove('hidden');
 
       if (isCorrect) {
+        const comboTag = stats.currentStreak >= 2 ? ` 🔥 ${stats.currentStreak} COMBO!` : '';
         fb.className = 'mt-6 p-4 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 text-sm animate-pop';
-        title.textContent = `✓ 正解！ ${q.word.base} の${q.formLabel}は「${q.answer}」です。`;
+        title.textContent = `✓ 正解！${comboTag} ${q.word.base} の${q.formLabel}は「${q.answer}」です。`;
       } else {
         fb.className = 'mt-6 p-4 rounded-xl border border-rose-200 bg-rose-50 text-rose-900 text-sm animate-shake';
         title.textContent = `✗ 不正解… 正解は「${q.answer}」です（苦手リストに登録）`;
@@ -1940,7 +2357,12 @@
       const isCorrect = userVal.toLowerCase() === item.answer.toLowerCase();
 
       recordWordResult(item.word.id, isCorrect);
-      if (isCorrect) exCorrect++;
+      if (isCorrect) {
+        exCorrect++;
+        playCorrectSound(stats.currentStreak);
+      } else {
+        playWrongSound();
+      }
       document.getElementById('ex-score-text').textContent = `正解: ${exCorrect}`;
 
       // Reveal exact base word after answering
@@ -1957,8 +2379,9 @@
       fb.classList.remove('hidden');
 
       if (isCorrect) {
+        const comboTag = stats.currentStreak >= 2 ? ` 🔥 ${stats.currentStreak} COMBO!` : '';
         fb.className = 'mt-5 p-4 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 text-sm animate-pop';
-        title.textContent = `✓ 正解！（正解: ${item.answer}）`;
+        title.textContent = `✓ 正解！${comboTag}（正解: ${item.answer}）`;
       } else {
         fb.className = 'mt-5 p-4 rounded-xl border border-rose-200 bg-rose-50 text-rose-900 text-sm animate-shake';
         title.textContent = `✗ おしい！ 正解は「${item.answer}」です`;
@@ -1995,6 +2418,404 @@
     function speakCurrentExampleAllForms() {
       const item = exDeck[exIndex];
       if (item && item.word) speakFourForms(item.word);
+    }
+
+    // ------------------------------------------------------------------
+    // 9.5 MODE 3.5: 90-SEC EXAMPLE TIME ATTACK
+    // ------------------------------------------------------------------
+    function stopTimeAttackTimers() {
+      taRunning = false;
+      if (taTimerInterval) {
+        clearInterval(taTimerInterval);
+        taTimerInterval = null;
+      }
+      if (taNextTimeout) {
+        clearTimeout(taNextTimeout);
+        taNextTimeout = null;
+      }
+    }
+
+    function initTimeAttackLobby() {
+      stopTimeAttackTimers();
+      const available = getStudyDeck();
+      document.getElementById('study-controls').classList.remove('hidden');
+      document.getElementById('ta-active').classList.add('hidden');
+      document.getElementById('ta-result').classList.add('hidden');
+
+      if (available.length === 0) {
+        document.getElementById('ta-empty').classList.remove('hidden');
+        document.getElementById('ta-setup').classList.add('hidden');
+        return;
+      }
+
+      document.getElementById('ta-empty').classList.add('hidden');
+      document.getElementById('ta-setup').classList.remove('hidden');
+      document.getElementById('ta-best-choice-label').textContent = `自己ベスト: ${taBest.choice.score.toLocaleString()} pt`;
+      document.getElementById('ta-best-input-label').textContent = `自己ベスト: ${taBest.input.score.toLocaleString()} pt`;
+      selectTaSubMode(taSubMode);
+    }
+
+    function selectTaSubMode(mode) {
+      taSubMode = mode;
+      const chBtn = document.getElementById('ta-submode-choice');
+      const inBtn = document.getElementById('ta-submode-input');
+
+      if (mode === 'choice') {
+        chBtn.className = 'p-4 rounded-2xl border-2 border-indigo-600 bg-indigo-50/60 transition-all cursor-pointer relative shadow-xs';
+        inBtn.className = 'p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-300 transition-all cursor-pointer relative';
+      } else {
+        inBtn.className = 'p-4 rounded-2xl border-2 border-indigo-600 bg-indigo-50/60 transition-all cursor-pointer relative shadow-xs';
+        chBtn.className = 'p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-300 transition-all cursor-pointer relative';
+      }
+    }
+
+    function buildFullExamplePool(wordList) {
+      const pool = [];
+      wordList.forEach(w => {
+        if (w.examples && w.examples.length > 0) {
+          w.examples.forEach(ex => pool.push({ word: w, ...ex }));
+        } else {
+          pool.push({
+            word: w,
+            text: `Yesterday, I ___ (${w.meaning}).`,
+            answer: w.past.split('/')[0].trim(),
+            formKey: 'past',
+            ja: `昨日、私は「${w.meaning}」をしました。`,
+          });
+        }
+      });
+      return shuffleArray(pool);
+    }
+
+    function startTimeAttack() {
+      const baseWords = getStudyDeck();
+      if (baseWords.length === 0) {
+        initTimeAttackLobby();
+        return;
+      }
+
+      stopTimeAttackTimers();
+      taDeck = buildFullExamplePool(baseWords);
+      taDeckPos = 0;
+      taScore = 0;
+      taCombo = 0;
+      taMaxCombo = 0;
+      taCorrectCount = 0;
+      taAttemptCount = 0;
+      taMissedList = [];
+      taOvercameWords = [];
+      taTimeLeft = 90.0;
+      taLastTickSec = 11;
+      taRunning = true;
+      taLocked = false;
+
+      // Hide study controls during active 90s run for distraction-free focus
+      document.getElementById('study-controls').classList.add('hidden');
+      document.getElementById('ta-setup').classList.add('hidden');
+      document.getElementById('ta-result').classList.add('hidden');
+      document.getElementById('ta-empty').classList.add('hidden');
+      document.getElementById('ta-active').classList.remove('hidden');
+
+      playStartSound();
+      updateTaHud();
+      renderTaQuestion();
+
+      const startStamp = performance.now();
+      const durationSec = 90.0;
+
+      taTimerInterval = setInterval(() => {
+        if (!taRunning) return;
+        const elapsed = (performance.now() - startStamp) / 1000;
+        taTimeLeft = Math.max(0, durationSec - elapsed);
+
+        // Countdown tick sound for final 10 seconds
+        const ceilSec = Math.ceil(taTimeLeft);
+        if (ceilSec <= 10 && ceilSec >= 1 && ceilSec < taLastTickSec) {
+          taLastTickSec = ceilSec;
+          playTickSound(ceilSec <= 3);
+        }
+
+        updateTaHud();
+
+        if (taTimeLeft <= 0) {
+          finishTimeAttack();
+        }
+      }, 100);
+    }
+
+    function getTaMultiplier(combo) {
+      // Increases by +0.1 every combo up to x2.5
+      return Math.min(2.5, Number((1.0 + Math.max(0, combo - 1) * 0.1).toFixed(1)));
+    }
+
+    function updateTaHud() {
+      const timerText = document.getElementById('ta-timer-text');
+      const timerBar = document.getElementById('ta-timer-bar');
+      const pct = Math.max(0, Math.min(100, (taTimeLeft / 90.0) * 100));
+
+      timerText.textContent = taTimeLeft.toFixed(1);
+      timerBar.style.width = `${pct}%`;
+
+      if (taTimeLeft <= 10) {
+        timerText.className = 'font-mono text-3xl sm:text-4xl font-extrabold text-rose-400 tabular-nums animate-urgent';
+        timerBar.className = 'h-full bg-rose-500 rounded-full transition-all duration-100';
+      } else if (taTimeLeft <= 25) {
+        timerText.className = 'font-mono text-3xl sm:text-4xl font-extrabold text-amber-300 tabular-nums';
+        timerBar.className = 'h-full bg-amber-400 rounded-full transition-all duration-100';
+      } else {
+        timerText.className = 'font-mono text-3xl sm:text-4xl font-extrabold text-emerald-400 tabular-nums';
+        timerBar.className = 'h-full bg-emerald-400 rounded-full transition-all duration-100';
+      }
+
+      document.getElementById('ta-score-text').textContent = taScore.toLocaleString();
+
+      const comboBadge = document.getElementById('ta-combo-badge');
+      const mult = getTaMultiplier(taCombo + 1);
+      document.getElementById('ta-mult-text').textContent = `次問倍率 x${mult.toFixed(1)}`;
+
+      if (taCombo >= 5) {
+        comboBadge.className = 'px-2.5 py-1 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 text-xs sm:text-sm font-black shadow-sm';
+        comboBadge.textContent = `🔥 ${taCombo} COMBO!`;
+      } else if (taCombo >= 2) {
+        comboBadge.className = 'px-2.5 py-1 rounded-xl bg-indigo-500 text-white text-xs sm:text-sm font-extrabold';
+        comboBadge.textContent = `⚡ ${taCombo} COMBO`;
+      } else {
+        comboBadge.className = 'px-2.5 py-1 rounded-xl bg-white/10 text-slate-300 text-xs sm:text-sm font-extrabold';
+        comboBadge.textContent = `${taCombo} COMBO`;
+      }
+    }
+
+    function renderTaQuestion() {
+      if (!taRunning) return;
+      if (taDeckPos >= taDeck.length) {
+        // Reshuffle pool seamlessly if student clears all examples within 90s
+        taDeck = buildFullExamplePool(getStudyDeck());
+        taDeckPos = 0;
+      }
+
+      taLocked = false;
+      taCurrentItem = taDeck[taDeckPos++];
+      const latest = words.find(w => w.id === taCurrentItem.word.id) || taCurrentItem.word;
+
+      document.getElementById('ta-q-num').textContent = `Q${taAttemptCount + 1}`;
+      setCategoryBadge(document.getElementById('ta-category-badge'), latest.category);
+      document.getElementById('ta-weak-badge').classList.toggle('hidden', !latest.isWeak);
+
+      const banner = document.getElementById('ta-instant-banner');
+      banner.classList.add('hidden');
+
+      const formatted = escapeHtml(taCurrentItem.text).replace(/___+/g, '<span class="inline-block min-w-[5rem] border-b-2 border-indigo-500 text-indigo-600 px-2 mx-1">_______</span>');
+      document.getElementById('ta-sentence').innerHTML = formatted;
+      document.getElementById('ta-ja').textContent = taCurrentItem.ja;
+      document.getElementById('ta-base-hint').textContent = formatMaskedBaseHint(latest.base);
+      document.getElementById('ta-meaning-hint').textContent = `（${latest.meaning}）`;
+
+      const chArea = document.getElementById('ta-choice-area');
+      const inArea = document.getElementById('ta-input-area');
+
+      if (taSubMode === 'choice') {
+        chArea.classList.remove('hidden');
+        inArea.classList.add('hidden');
+        const choices = generateChoices(taCurrentItem.word, taCurrentItem.answer, taCurrentItem.formKey || 'past');
+        taCurrentItem._choices = choices;
+        chArea.innerHTML = choices.map((c, idx) => `
+          <button onclick="selectTaChoice(${idx})" id="ta-opt-${idx}" type="button"
+            class="py-3.5 sm:py-4 px-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-500 hover:bg-indigo-50/50 active:scale-[0.98] text-base sm:text-lg font-extrabold text-slate-800 transition-all cursor-pointer">
+            ${escapeHtml(c)}
+          </button>
+        `).join('');
+      } else {
+        chArea.classList.add('hidden');
+        inArea.classList.remove('hidden');
+        const inp = document.getElementById('ta-input');
+        inp.value = '';
+        inp.disabled = false;
+        inp.className = 'flex-1 px-4 py-3.5 rounded-xl border-2 border-slate-300 focus:border-indigo-500 focus:outline-none text-lg font-bold text-slate-900';
+        document.getElementById('btn-ta-submit').disabled = false;
+        setTimeout(() => inp.focus(), 20);
+      }
+    }
+
+    function selectTaChoice(idx) {
+      if (!taRunning || taLocked || !taCurrentItem) return;
+      const chosen = taCurrentItem._choices[idx];
+      const isCorrect = chosen.toLowerCase() === taCurrentItem.answer.toLowerCase();
+
+      taCurrentItem._choices.forEach((c, i) => {
+        const btn = document.getElementById(`ta-opt-${i}`);
+        if (!btn) return;
+        btn.disabled = true;
+        if (c.toLowerCase() === taCurrentItem.answer.toLowerCase()) {
+          btn.className = 'py-3.5 sm:py-4 px-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50 text-base sm:text-lg font-extrabold text-emerald-800';
+        } else if (i === idx && !isCorrect) {
+          btn.className = 'py-3.5 sm:py-4 px-4 rounded-2xl border-2 border-rose-500 bg-rose-50 text-base sm:text-lg font-extrabold text-rose-700';
+        }
+      });
+
+      handleTaAnswer(isCorrect);
+    }
+
+    function submitTaInput() {
+      if (!taRunning || taLocked || !taCurrentItem) return;
+      const inp = document.getElementById('ta-input');
+      const val = inp.value.trim();
+      if (!val) return;
+      inp.disabled = true;
+      document.getElementById('btn-ta-submit').disabled = true;
+
+      const isCorrect = val.toLowerCase() === taCurrentItem.answer.toLowerCase();
+      if (isCorrect) {
+        inp.classList.replace('border-slate-300', 'border-emerald-500');
+        inp.classList.add('bg-emerald-50/50');
+      } else {
+        inp.classList.replace('border-slate-300', 'border-rose-500');
+        inp.classList.add('bg-rose-50/50');
+      }
+      handleTaAnswer(isCorrect);
+    }
+
+    function handleTaAnswer(isCorrect) {
+      taLocked = true;
+      taAttemptCount++;
+
+      const overcame = recordWordResult(taCurrentItem.word.id, isCorrect, true);
+      if (overcame && !taOvercameWords.includes(taCurrentItem.word.base)) {
+        taOvercameWords.push(taCurrentItem.word.base);
+      }
+
+      // Reveal blank & base word immediately
+      document.getElementById('ta-base-hint').textContent = taCurrentItem.word.base;
+      const revealedHtml = escapeHtml(taCurrentItem.text).replace(/___+/g,
+        `<span class="${isCorrect ? 'text-emerald-600' : 'text-rose-600'} underline decoration-2 underline-offset-4">${escapeHtml(taCurrentItem.answer)}</span>`
+      );
+      document.getElementById('ta-sentence').innerHTML = revealedHtml;
+
+      const banner = document.getElementById('ta-instant-banner');
+      banner.classList.remove('hidden', 'animate-combo');
+
+      if (isCorrect) {
+        taCorrectCount++;
+        taCombo++;
+        if (taCombo > taMaxCombo) taMaxCombo = taCombo;
+
+        const basePts = taSubMode === 'input' ? 200 : 100;
+        const mult = getTaMultiplier(taCombo);
+        const gained = Math.round(basePts * mult);
+        taScore += gained;
+
+        playCorrectSound(taCombo);
+
+        // Floating point popup
+        const floatEl = document.getElementById('ta-float-pts');
+        floatEl.textContent = `+${gained} pt`;
+        floatEl.classList.remove('hidden', 'animate-float-score');
+        void floatEl.offsetWidth;
+        floatEl.classList.add('animate-float-score');
+
+        banner.className = 'text-xs sm:text-sm font-extrabold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 animate-combo';
+        banner.textContent = taCombo >= 2 ? `✓ +${gained}pt 🔥 ${taCombo} COMBO!` : `✓ +${gained}pt!`;
+
+        updateTaHud();
+        taNextTimeout = setTimeout(() => renderTaQuestion(), 420);
+      } else {
+        taCombo = 0;
+        playWrongSound();
+        taMissedList.push(taCurrentItem);
+
+        banner.className = 'text-xs sm:text-sm font-extrabold px-3 py-1 rounded-full bg-rose-100 text-rose-800 animate-shake';
+        banner.textContent = `✗ 正解: ${taCurrentItem.answer}`;
+
+        updateTaHud();
+        taNextTimeout = setTimeout(() => renderTaQuestion(), 900);
+      }
+    }
+
+    function abortTimeAttack() {
+      stopTimeAttackTimers();
+      initTimeAttackLobby();
+    }
+
+    function finishTimeAttack() {
+      stopTimeAttackTimers();
+      taTimeLeft = 0;
+      updateTaHud();
+
+      document.getElementById('ta-active').classList.add('hidden');
+      document.getElementById('ta-result').classList.remove('hidden');
+
+      // Check & save personal best
+      const prevBest = taBest[taSubMode]?.score || 0;
+      const isNewRecord = taScore > 0 && taScore > prevBest;
+      if (isNewRecord) {
+        taBest[taSubMode] = {
+          score: taScore,
+          combo: Math.max(taMaxCombo, taBest[taSubMode]?.combo || 0),
+        };
+        try {
+          localStorage.setItem(TA_BEST_KEY, JSON.stringify(taBest));
+        } catch (e) {}
+      }
+
+      playFinishSound(isNewRecord);
+      document.getElementById('ta-new-record-badge').classList.toggle('hidden', !isNewRecord);
+
+      // Rank calculation (adjusted for 4-choice vs typing)
+      const sThreshold = taSubMode === 'input' ? 2800 : 2000;
+      const aThreshold = taSubMode === 'input' ? 1800 : 1300;
+      const bThreshold = taSubMode === 'input' ? 900 : 650;
+
+      const rankBadge = document.getElementById('ta-rank-badge');
+      const rankTitle = document.getElementById('ta-rank-title');
+      if (taScore >= sThreshold) {
+        rankBadge.textContent = 'S';
+        rankBadge.className = 'w-20 h-20 sm:w-24 sm:h-24 rounded-3xl flex items-center justify-center text-4xl sm:text-5xl font-black shadow-lg mb-2 bg-gradient-to-br from-amber-300 via-yellow-400 to-orange-500 text-white';
+        rankTitle.textContent = '神速の動詞活用マスター！';
+      } else if (taScore >= aThreshold) {
+        rankBadge.textContent = 'A';
+        rankBadge.className = 'w-20 h-20 sm:w-24 sm:h-24 rounded-3xl flex items-center justify-center text-4xl sm:text-5xl font-black shadow-lg mb-2 bg-gradient-to-br from-indigo-500 to-violet-600 text-white';
+        rankTitle.textContent = '素晴らしいスピード＆正確さ！';
+      } else if (taScore >= bThreshold) {
+        rankBadge.textContent = 'B';
+        rankBadge.className = 'w-20 h-20 sm:w-24 sm:h-24 rounded-3xl flex items-center justify-center text-4xl sm:text-5xl font-black shadow-lg mb-2 bg-gradient-to-br from-emerald-500 to-teal-600 text-white';
+        rankTitle.textContent = 'ナイスファイト！次はAランクを目指そう！';
+      } else {
+        rankBadge.textContent = 'C';
+        rankBadge.className = 'w-20 h-20 sm:w-24 sm:h-24 rounded-3xl flex items-center justify-center text-4xl sm:text-5xl font-black shadow-lg mb-2 bg-slate-200 text-slate-700';
+        rankTitle.textContent = 'ナイスチャレンジ！もう1回で記録を伸ばそう！';
+      }
+
+      const acc = taAttemptCount > 0 ? Math.round((taCorrectCount / taAttemptCount) * 100) : 0;
+      document.getElementById('ta-res-score').textContent = `${taScore.toLocaleString()} pt`;
+      document.getElementById('ta-res-correct').textContent = `${taCorrectCount} / ${taAttemptCount}`;
+      document.getElementById('ta-res-combo').textContent = `${taMaxCombo}`;
+      document.getElementById('ta-res-acc').textContent = `${acc}%`;
+
+      // Overcame words list
+      const overWrap = document.getElementById('ta-res-overcome-wrap');
+      if (taOvercameWords.length > 0) {
+        overWrap.classList.remove('hidden');
+        document.getElementById('ta-res-overcome-list').textContent = taOvercameWords.join(' / ');
+      } else {
+        overWrap.classList.add('hidden');
+      }
+
+      // Missed list
+      const missWrap = document.getElementById('ta-res-missed-wrap');
+      const missListEl = document.getElementById('ta-res-missed-list');
+      if (taMissedList.length > 0) {
+        missWrap.classList.remove('hidden');
+        missListEl.innerHTML = taMissedList.map(m => {
+          const full = escapeHtml(m.text).replace(/___+/g, `<strong class="text-rose-600 underline">${escapeHtml(m.answer)}</strong>`);
+          return `
+            <div class="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+              <div class="font-semibold text-slate-800">${full}</div>
+              <div class="text-xs text-slate-500 shrink-0">原形: ${escapeHtml(m.word.base)}（${escapeHtml(m.word.meaning)}）</div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        missWrap.classList.add('hidden');
+      }
     }
 
     // ------------------------------------------------------------------
@@ -2055,6 +2876,8 @@
     function markFlashcard(isStillWeak) {
       if (fcDeck.length === 0 || fcIndex >= fcDeck.length) return;
       recordWordResult(fcDeck[fcIndex].id, !isStillWeak);
+      if (!isStillWeak) playCorrectSound(stats.currentStreak);
+      else playWrongSound();
       fcIndex++;
       if (fcIndex >= fcDeck.length) {
         document.getElementById('fc-progress-bar').style.width = '100%';
@@ -2214,6 +3037,100 @@
       if (target) speakFourForms(target);
     }
 
+    // ------------------------------------------------------------------
+    // Excel Export (Matches Original 過去分詞変化表.xlsx Layout)
+    // ------------------------------------------------------------------
+    function exportToExcel() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Excel出力ライブラリの読み込み中です。少し待ってから再度お試しください。');
+        return;
+      }
+
+      try {
+        const regWords = words.filter(w => w.category === 'regular');
+        const irregWords = words.filter(w => w.category === 'irregular');
+        const maxRows = Math.max(regWords.length, irregWords.length);
+
+        // Sheet 1: Exact layout of original 過去分詞変化表.xlsx
+        const aoaMain = [
+          ['一般動詞過去形・過去分詞形の変化表', '', '', '', '', '', '', ''],
+          ['', '', '', '', '', '', '', ''],
+          ['①規則変化…過去形にedをつけるものは、過去分詞も同じ', '', '', '', '', '', '', ''],
+          ['②不規則変化…過去形の形が変わるものは、過去分詞も形が変わるものが多い', '', '', '', '', '', '', ''],
+          ['', '', '', '', '', '', '', ''],
+          ['規則変化', '', '', '', '不規則変化', '', '', ''],
+          ['日本語', '現在形', '過去形', '過去分詞形', '日本語', '現在形', '過去形', '過去分詞形']
+        ];
+
+        for (let i = 0; i < maxRows; i++) {
+          const r = regWords[i];
+          const ir = irregWords[i];
+          const leftCols = r
+            ? [r.meaning.replace(/\s*\/\s*/g, '\n'), r.base, r.past, r.pp]
+            : ['', '', '', ''];
+          const rightCols = ir
+            ? [ir.meaning.replace(/\s*\/\s*/g, '\n'), ir.base, ir.past, ir.pp]
+            : ['', '', '', ''];
+          aoaMain.push([...leftCols, ...rightCols]);
+        }
+
+        const wsMain = XLSX.utils.aoa_to_sheet(aoaMain);
+        wsMain['!merges'] = [
+          { s: { r: 0, c: 0 }, e: { r: 0, c: 7 } },
+          { s: { r: 2, c: 0 }, e: { r: 2, c: 7 } },
+          { s: { r: 3, c: 0 }, e: { r: 3, c: 7 } },
+          { s: { r: 5, c: 0 }, e: { r: 5, c: 3 } },
+          { s: { r: 5, c: 4 }, e: { r: 5, c: 7 } }
+        ];
+        wsMain['!cols'] = [
+          { wch: 20 }, { wch: 13 }, { wch: 13 }, { wch: 14 },
+          { wch: 24 }, { wch: 13 }, { wch: 14 }, { wch: 15 }
+        ];
+
+        // Sheet 2: Extended layout including -ing form
+        const aoaIng = [
+          ['一般動詞活用表（過去形・過去分詞形・ing形）', '', '', '', '', '', '', '', '', ''],
+          ['', '', '', '', '', '', '', '', '', ''],
+          ['規則変化', '', '', '', '', '不規則変化', '', '', '', ''],
+          ['日本語', '現在形', '過去形', '過去分詞形', 'ing形', '日本語', '現在形', '過去形', '過去分詞形', 'ing形']
+        ];
+
+        for (let i = 0; i < maxRows; i++) {
+          const r = regWords[i];
+          const ir = irregWords[i];
+          const leftCols = r
+            ? [r.meaning.replace(/\s*\/\s*/g, '\n'), r.base, r.past, r.pp, r.ing]
+            : ['', '', '', '', ''];
+          const rightCols = ir
+            ? [ir.meaning.replace(/\s*\/\s*/g, '\n'), ir.base, ir.past, ir.pp, ir.ing]
+            : ['', '', '', '', ''];
+          aoaIng.push([...leftCols, ...rightCols]);
+        }
+
+        const wsIng = XLSX.utils.aoa_to_sheet(aoaIng);
+        wsIng['!merges'] = [
+          { s: { r: 0, c: 0 }, e: { r: 0, c: 9 } },
+          { s: { r: 2, c: 0 }, e: { r: 2, c: 4 } },
+          { s: { r: 2, c: 5 }, e: { r: 2, c: 9 } }
+        ];
+        wsIng['!cols'] = [
+          { wch: 20 }, { wch: 12 }, { wch: 12 }, { wch: 13 }, { wch: 13 },
+          { wch: 24 }, { wch: 12 }, { wch: 14 }, { wch: 15 }, { wch: 14 }
+        ];
+
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, wsMain, '変化表');
+        XLSX.utils.book_append_sheet(wb, wsIng, '変化表(ing形あり)');
+
+        const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+        XLSX.writeFile(wb, `一般動詞変化表_${today}.xlsx`);
+        showToast(`📥 全${words.length}語をExcel形式で出力しました！`, 'emerald');
+      } catch (err) {
+        console.error('Excel export error:', err);
+        showToast('Excel出力中にエラーが発生しました');
+      }
+    }
+
     // Bulk Import & Reset Modals
     function openBulkModal() {
       document.getElementById('bulk-textarea').value = '';
@@ -2271,11 +3188,13 @@
       const inPp = document.getElementById('input-pp');
       const inIng = document.getElementById('input-ing');
       const exIn = document.getElementById('ex-input');
+      const taIn = document.getElementById('ta-input');
 
       inPast.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inPp.focus(); } });
       inPp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inIng.focus(); } });
       inIng.addEventListener('keydown', e => { if (e.key === 'Enter' && !typingChecked) { e.preventDefault(); checkTypingAnswer(); } });
       exIn.addEventListener('keydown', e => { if (e.key === 'Enter' && !exChecked) { e.preventDefault(); checkExampleInput(); } });
+      taIn.addEventListener('keydown', e => { if (e.key === 'Enter' && taRunning && !taLocked) { e.preventDefault(); submitTaInput(); } });
 
       document.addEventListener('keydown', e => {
         const anyModal = !document.getElementById('modal-bulk').classList.contains('hidden')
@@ -2291,6 +3210,11 @@
         } else if (currentTab === 'example' && exChecked && e.key === 'Enter') {
           e.preventDefault();
           nextExampleQuestion();
+        } else if (currentTab === 'timeattack' && taRunning && taSubMode === 'choice' && !taLocked && !isInputFocused) {
+          if (['1', '2', '3', '4'].includes(e.key)) {
+            e.preventDefault();
+            selectTaChoice(Number(e.key) - 1);
+          }
         } else if (currentTab === 'flashcard' && !isInputFocused) {
           if (e.code === 'Space') { e.preventDefault(); flipFlashcard(); }
           else if (e.key === 'ArrowLeft' || e.key === '1') { e.preventDefault(); markFlashcard(true); }
